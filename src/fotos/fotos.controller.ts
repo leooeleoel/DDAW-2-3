@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -19,6 +18,9 @@ import { CreateFotoDto } from './dto/create-foto.dto.js';
 import { QueryFotosDto } from './dto/query-fotos.dto.js';
 import { FotosService } from './fotos.service.js';
 
+import { Public, Roles } from '../auth/decorators.js';
+import { Rol } from '../usuarios/entities/usuario.entity.js';
+
 @Controller('fotos')
 export class FotosController {
   constructor(
@@ -26,34 +28,34 @@ export class FotosController {
     private readonly fotosService: FotosService,
   ) {}
 
-  // Consultar fotos con filtros y paginación
+  // Consultar fotos: acceso público
+  @Public()
   @Get()
   findAll(@Query() filtro: QueryFotosDto) {
     return this.fotosService.findAll(filtro);
   }
 
-  // Buscar una foto por ID
+  // Buscar una foto: acceso público
+  @Public()
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.fotosService.findOne(id);
   }
 
-  // Crear una foto (201 Created por defecto)
+  // Crear una foto: requiere sesión
   @Post()
   create(@Body() datos: CreateFotoDto) {
     return this.fotosService.create(datos);
   }
 
-  // Actualizar una foto
+  // Actualizar una foto: requiere sesión
   @Patch(':id')
-  update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() datos: UpdateFotoDto,
-  ) {
+  update(@Param('id', ParseIntPipe) id: number, @Body() datos: UpdateFotoDto) {
     return this.fotosService.update(id, datos);
   }
 
-  // Eliminar una foto (204 No Content)
+  // Eliminar una foto: solo administradores
+  @Roles(Rol.ADMIN)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseIntPipe) id: number) {

@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
 import { FotosModule } from './fotos/fotos.module.js';
 import { AlbumesModule } from './albumes/albumes.module.js';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -36,6 +38,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     FotosModule,
 
     AlbumesModule,
+
+    UsuariosModule,
+
+    AuthModule,
   ],
   controllers: [],
   providers: [],
