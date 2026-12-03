@@ -1,0 +1,99 @@
+import {
+  MigrationInterface,
+  QueryRunner,
+  TableColumn,
+  TableForeignKey,
+} from 'typeorm';
+
+export class AddFotoAutor1796330000000 implements MigrationInterface {
+  name = 'AddFotoAutor1796330000000';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    const fotosTable = await queryRunner.getTable('fotos');
+    if (!fotosTable) {
+      throw new Error(
+        'No se puede asociar la autoría: no existe la tabla fotos. Se requiere el esquema base antes de ejecutar esta migración.',
+      );
+    }
+
+    const usuariosTable = await queryRunner.getTable('usuarios');
+    if (!usuariosTable) {
+      throw new Error(
+        'No se puede asociar las fotos existentes: no existe la tabla usuarios.',
+      );
+    }
+
+    const administradores: Array<{ id: number }> = await queryRunner.query(
+      'SELECT "id" FROM "usuarios" WHERE "email" = $1 LIMIT 1',
+      ['admin@album.com'],
+    );
+    const administrador = administradores[0];
+    if (!administrador) {
+      throw new Error(
+        'No se puede asociar las fotos existentes: crea primero el usuario admin@album.com.',
+      );
+    }
+
+    if (!fotosTable.findColumnByName('autor_id')) {
+      await queryRunner.addColumn(
+        'fotos',
+        new TableColumn({
+          name: 'autor_id',
+          type: 'integer',
+          isNullable: true,
+        }),
+      );
+    }
+
+    await queryRunner.query(
+      'UPDATE "fotos" SET "autor_id" = $1 WHERE "autor_id" IS NULL',
+      [administrador.id],
+    );
+
+    const tablaActualizada = await queryRunner.getTable('fotos');
+    const columnaAutor = tablaActualizada?.findColumnByName('autor_id');
+    if (!tablaActualizada || !columnaAutor) {
+      throw new Error('No se pudo crear la columna fotos.autor_id.');
+    }
+
+    const clavesAutor = tablaActualizada.foreignKeys.filter((foreignKey) =>
+      foreignKey.columnNames.includes('autor_id'),
+    );
+    if (
+      clavesAutor.some(
+        (foreignKey) =>
+          foreignKey.referencedTableName !== 'usuarios' ||
+          foreignKey.referencedColumnNames.length !== 1 ||
+          foreignKey.referencedColumnNames[0] !== 'id',
+      )
+    ) {
+      throw new Error(
+        'La columna fotos.autor_id ya tiene una clave foránea incompatible.',
+      );
+    }
+
+    if (clavesAutor.length === 0) {
+      await queryRunner.createForeignKey(
+        'fotos',
+        new TableForeignKey({
+          columnNames: ['autor_id'],
+          referencedTableName: 'usuarios',
+          referencedColumnNames: ['id'],
+          onDelete: 'RESTRICT',
+        }),
+      );
+    }
+
+    if (columnaAutor.isNullable) {
+      await queryRunner.query(
+        'ALTER TABLE "fotos" ALTER COLUMN "autor_id" SET NOT NULL',
+      );
+    }
+  }
+
+  async down(): Promise<void> {
+    throw new Error(
+      'Esta migración no se revierte automáticamente para conservar la autoría de las fotos.',
+    );
+  }
+}

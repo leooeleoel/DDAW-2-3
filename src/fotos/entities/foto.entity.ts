@@ -6,11 +6,13 @@ import {
   UpdateDateColumn,
   ManyToOne,
   ManyToMany,
+  JoinColumn,
   JoinTable,
 } from 'typeorm';
 
 import { Album } from '../../albumes/album.entity.js';
 import { Etiqueta } from './etiqueta.entity.js';
+import { Usuario } from '../../usuarios/entities/usuario.entity.js';
 
 @Entity('fotos')
 export class Foto {
@@ -30,7 +32,7 @@ export class Foto {
   ruta: string;
 
   @Column({ type: 'varchar', nullable: true })
-fotografo: string | null;
+  fotografo: string | null;
 
   @CreateDateColumn({ type: 'timestamp' })
   creadoEn: Date;
@@ -44,6 +46,13 @@ fotografo: string | null;
     nullable: true,
   })
   album: Album | null;
+
+  @ManyToOne(() => Usuario, (usuario) => usuario.fotos, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'autor_id' })
+  autor: Usuario;
 
   // N:M Una foto tiene muchas etiquetas y viceversa
   @ManyToMany(() => Etiqueta, (etiqueta) => etiqueta.fotos)

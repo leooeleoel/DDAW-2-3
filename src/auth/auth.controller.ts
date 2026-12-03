@@ -5,11 +5,14 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
-import { Public } from './decorators.js';
+import {
+  Public,
+  UsuarioActual,
+  type UsuarioAutenticado,
+} from './decorators.js';
 
 @Controller('auth')
 export class AuthController {
@@ -32,7 +35,7 @@ export class AuthController {
   }
 
   @Get('perfil')
-  perfil(@Req() request: { usuario: { sub: number } }) {
-    return this.usuariosService.findById(request.usuario.sub);
+  perfil(@UsuarioActual() usuario: UsuarioAutenticado) {
+    return this.usuariosService.findById(usuario.sub);
   }
 }

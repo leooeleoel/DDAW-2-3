@@ -14,7 +14,7 @@ export class RolesGuard implements CanActivate {
     if (!roles) return true; // la ruta no exige rol
 
     const { usuario } = context.switchToHttp().getRequest();
-    if (!roles.includes(usuario?.rol)) {
+    if (!roles.includes(usuario?.role)) {
         throw new ForbiddenException('No tienes permiso para esta acción');
     }
     return true;

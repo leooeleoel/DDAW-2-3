@@ -18,7 +18,12 @@ import { CreateFotoDto } from './dto/create-foto.dto.js';
 import { QueryFotosDto } from './dto/query-fotos.dto.js';
 import { FotosService } from './fotos.service.js';
 
-import { Public, Roles } from '../auth/decorators.js';
+import {
+  Public,
+  Roles,
+  UsuarioActual,
+  type UsuarioAutenticado,
+} from '../auth/decorators.js';
 import { Rol } from '../usuarios/entities/usuario.entity.js';
 
 @Controller('fotos')
@@ -44,14 +49,21 @@ export class FotosController {
 
   // Crear una foto: requiere sesión
   @Post()
-  create(@Body() datos: CreateFotoDto) {
-    return this.fotosService.create(datos);
+  create(
+    @Body() datos: CreateFotoDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ) {
+    return this.fotosService.create(datos, usuario);
   }
 
   // Actualizar una foto: requiere sesión
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() datos: UpdateFotoDto) {
-    return this.fotosService.update(id, datos);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() datos: UpdateFotoDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ) {
+    return this.fotosService.update(id, datos, usuario);
   }
 
   // Eliminar una foto: solo administradores

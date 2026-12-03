@@ -6,6 +6,10 @@ import { FotosModule } from './fotos/fotos.module.js';
 import { AlbumesModule } from './albumes/albumes.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { APP_GUARD } from '@nestjs/core';
+import { AuthGuard } from './auth/auth.guard.js';
+import { RolesGuard } from './auth/roles.guard.js';
+import { AddFotoAutor1796330000000 } from './database/migrations/add-foto-autor.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -25,7 +29,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.get('DB_PASSWORD'),
         database: config.get('DB_NAME'),
         autoLoadEntities: true,
-        synchronize: true,
+        migrations: [AddFotoAutor1796330000000],
+        migrationsRun: true,
+        synchronize: false,
       }),
     }),
 
@@ -44,6 +50,15 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: AuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}

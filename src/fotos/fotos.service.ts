@@ -1,5 +1,8 @@
-
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between, ILike, In } from 'typeorm';
 
@@ -8,6 +11,8 @@ import { Etiqueta } from './entities/etiqueta.entity.js';
 
 import { CreateFotoDto } from './dto/create-foto.dto.js';
 import { UpdateFotoDto } from './dto/update-foto.dto.js';
+import { Rol } from '../usuarios/entities/usuario.entity.js';
+import type { UsuarioAutenticado } from '../auth/decorators.js';
 
 export interface FiltroFotos {
   min: number;
@@ -52,6 +57,7 @@ export class FotosService {
       relations: {
         album: true,
         etiquetas: true,
+        autor: true,
       },
       order: {
         calificacion: orden.toUpperCase() as 'ASC' | 'DESC',
@@ -75,6 +81,7 @@ export class FotosService {
       relations: {
         album: true,
         etiquetas: true,
+        autor: true,
       },
     });
 
@@ -86,9 +93,13 @@ export class FotosService {
   }
 
   // Crear una foto con álbum y etiquetas
-  async create({ albumId, etiquetas, ...datos }: CreateFotoDto) {
+  async create(
+    { albumId, etiquetas, ...datos }: CreateFotoDto,
+    usuario: UsuarioAutenticado,
+  ) {
     const foto = this.fotosRepo.create({
       ...datos,
+      autor: { id: usuario.sub },
       album: albumId ? { id: albumId } : null,
       etiquetas: await this.buscarOCrearEtiquetas(etiquetas),
     });
@@ -100,9 +111,7 @@ export class FotosService {
 
   // Buscar etiquetas existentes y crear las nuevas
   private async buscarOCrearEtiquetas(nombres: string[] = []) {
-    const limpios = [
-      ...new Set(nombres.map((t) => t.trim().toLowerCase())),
-    ];
+    const limpios = [...new Set(nombres.map((t) => t.trim().toLowerCase()))];
 
     const existentes = await this.etiquetasRepo.findBy({
       nombre: In(limpios),
@@ -112,18 +121,22 @@ export class FotosService {
       .filter((t) => !existentes.some((e) => e.nombre === t))
       .map((nombre) => this.etiquetasRepo.create({ nombre }));
 
-    return [
-      ...existentes,
-      ...(await this.etiquetasRepo.save(nuevas)),
-    ];
+    return [...existentes, ...(await this.etiquetasRepo.save(nuevas))];
   }
 
   // Actualizar una foto (PATCH)
   async update(
     id: number,
     { albumId, etiquetas, ...datos }: UpdateFotoDto,
+    usuario: UsuarioAutenticado,
   ): Promise<Foto> {
     const foto = await this.findOne(id);
+
+    if (usuario.role !== Rol.ADMIN && foto.autor.id !== usuario.sub) {
+      throw new ForbiddenException(
+        'Solo el autor o un administrador puede editar esta foto',
+      );
+    }
 
     Object.assign(foto, datos);
 
