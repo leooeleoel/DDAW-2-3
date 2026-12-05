@@ -1,15 +1,19 @@
+
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
+import { APP_GUARD } from '@nestjs/core';
+
 import { FotosModule } from './fotos/fotos.module.js';
 import { AlbumesModule } from './albumes/albumes.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { APP_GUARD } from '@nestjs/core';
+
 import { AuthGuard } from './auth/auth.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
-import { AddFotoAutor1796330000000 } from './database/migrations/add-foto-autor.js';
+
+import { opcionesBD } from './config/database.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,18 +24,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
 
     TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get('DB_HOST'),
-        port: Number(config.get('DB_PORT')),
-        username: config.get('DB_USER'),
-        password: config.get('DB_PASSWORD'),
-        database: config.get('DB_NAME'),
+      useFactory: () => ({
+        ...opcionesBD(),
         autoLoadEntities: true,
-        migrations: [AddFotoAutor1796330000000],
-        migrationsRun: true,
-        synchronize: false,
       }),
     }),
 
@@ -42,14 +37,13 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
 
     FotosModule,
-
     AlbumesModule,
-
     UsuariosModule,
-
     AuthModule,
   ],
+
   controllers: [],
+
   providers: [
     {
       provide: APP_GUARD,

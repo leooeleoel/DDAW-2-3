@@ -1,3 +1,4 @@
+
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
@@ -9,50 +10,111 @@ import bcrypt from 'bcryptjs';
 import { Usuario, Rol } from './usuarios/entities/usuario.entity.js';
 
 const app = await NestFactory.createApplicationContext(AppModule);
-const ds = app.get(DataSource);
-const usuariosRepo = ds.getRepository(Usuario);
 
-let adminExistente = await usuariosRepo.findOneBy({
-  email: 'admin@album.com',
-});
+try {
+  const ds = app.get(DataSource);
 
-if (!adminExistente) {
-  const passwordHash = await bcrypt.hash('Admin12345', 10);
+  const usuariosRepo = ds.getRepository(Usuario);
+  const albumesRepo = ds.getRepository(Album);
+  const etiquetasRepo = ds.getRepository(Etiqueta);
+  const fotosRepo = ds.getRepository(Foto);
 
-  adminExistente = await usuariosRepo.save({
-    nombre: 'Administrador',
+  // Crear administrador si no existe
+  let adminExistente = await usuariosRepo.findOneBy({
     email: 'admin@album.com',
-    password: passwordHash,
-    role: Rol.ADMIN,
   });
 
-  console.log('Administrador creado correctamente');
-} else {
-  console.log('El administrador ya existe');
-}
-await ds.query(
-  'TRUNCATE fotos_etiquetas, fotos, etiquetas, albumes RESTART IDENTITY CASCADE',
-);
-const albumes = await ds
-  .getRepository(Album)
-  .save(['Viajes', 'Guayaquil', 'Naturaleza'].map((nombre) => ({ nombre })));
-const etiquetas = await ds.getRepository(Etiqueta).save(
-  ['playa', 'ciudad', 'noche', 'cielo', 'montaña', 'río'].map((nombre) => ({
-    nombre,
-  })),
-);
-const azar = <T>(lista: T[]): T =>
-  lista[Math.floor(Math.random() * lista.length)];
+  if (!adminExistente) {
+    const passwordAdmin =
+      process.env.ADMIN_PASSWORD ??
+      (process.env.NODE_ENV === 'production' ? undefined : 'Admin12345');
 
-for (let i = 1; i <= 20; i++) {
-  await ds.getRepository(Foto).save({
-    titulo: `Foto ${i}`,
-    calificacion: Math.round(Math.random() * 50) / 10,
-    ruta: `https://picsum.photos/id/${i * 10}/600/400`,
-    album: azar(albumes),
-    etiquetas: [...new Set([azar(etiquetas), azar(etiquetas)])],
-    autor: adminExistente,
-  });
-}
+    if (!passwordAdmin) {
+      throw new Error(
+        'Debes configurar ADMIN_PASSWORD para crear el administrador.',
+      );
+    }
 
-await app.close();
+    const passwordHash = await bcrypt.hash(passwordAdmin, 10);
+
+    adminExistente = await usuariosRepo.save({
+      nombre: 'Administrador',
+      email: 'admin@album.com',
+      password: passwordHash,
+      role: Rol.ADMIN,
+    });
+
+    console.log('Administrador creado correctamente');
+  } else {
+    console.log('El administrador ya existe');
+  }
+
+  // Crear álbumes sin duplicarlos
+  const nombresAlbumes = ['Viajes', 'Guayaquil', 'Naturaleza'];
+  const albumes: Album[] = [];
+
+  for (const nombre of nombresAlbumes) {
+    let album = await albumesRepo.findOneBy({ nombre });
+
+    if (!album) {
+      album = await albumesRepo.save({ nombre });
+      console.log(`Álbum creado: ${nombre}`);
+    }
+
+    albumes.push(album);
+  }
+
+  // Crear etiquetas sin duplicarlas
+  const nombresEtiquetas = [
+    'playa',
+    'ciudad',
+    'noche',
+    'cielo',
+    'montaña',
+    'río',
+  ];
+
+  const etiquetas: Etiqueta[] = [];
+
+  for (const nombre of nombresEtiquetas) {
+    let etiqueta = await etiquetasRepo.findOneBy({ nombre });
+
+    if (!etiqueta) {
+      etiqueta = await etiquetasRepo.save({ nombre });
+      console.log(`Etiqueta creada: ${nombre}`);
+    }
+
+    etiquetas.push(etiqueta);
+  }
+
+  // Seleccionar elementos aleatorios
+  const azar = <T>(lista: T[]): T =>
+    lista[Math.floor(Math.random() * lista.length)];
+
+  // Crear fotografías únicamente si no existen
+  for (let i = 1; i <= 20; i++) {
+    const titulo = `Foto ${i}`;
+
+    const fotoExistente = await fotosRepo.findOneBy({ titulo });
+
+    if (fotoExistente) {
+      console.log(`La fotografía "${titulo}" ya existe`);
+      continue;
+    }
+
+    await fotosRepo.save({
+      titulo,
+      calificacion: Math.round(Math.random() * 50) / 10,
+      ruta: `https://picsum.photos/id/${i * 10}/600/400`,
+      album: azar(albumes),
+      etiquetas: [...new Set([azar(etiquetas), azar(etiquetas)])],
+      autor: adminExistente,
+    });
+
+    console.log(`Fotografía creada: ${titulo}`);
+  }
+
+  console.log('Seed finalizado correctamente');
+} finally {
+  await app.close();
+}

@@ -1,31 +1,13 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  Query,
-  Post,
-  Patch,
-  Delete,
-  HttpCode,
-  HttpStatus,
-  Inject,
-} from '@nestjs/common';
-
+import { Body, Controller, Get, Param, ParseIntPipe, Query, Post, Patch, Delete, HttpCode, HttpStatus, Inject } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UpdateFotoDto } from './dto/update-foto.dto.js';
 import { CreateFotoDto } from './dto/create-foto.dto.js';
 import { QueryFotosDto } from './dto/query-fotos.dto.js';
 import { FotosService } from './fotos.service.js';
-
-import {
-  Public,
-  Roles,
-  UsuarioActual,
-  type UsuarioAutenticado,
-} from '../auth/decorators.js';
+import { Public, Roles, UsuarioActual, type UsuarioAutenticado } from '../auth/decorators.js';
 import { Rol } from '../usuarios/entities/usuario.entity.js';
 
+@ApiTags('fotos')
 @Controller('fotos')
 export class FotosController {
   constructor(
@@ -48,6 +30,7 @@ export class FotosController {
   }
 
   // Crear una foto: requiere sesión
+  @ApiBearerAuth()
   @Post()
   create(
     @Body() datos: CreateFotoDto,
@@ -57,6 +40,7 @@ export class FotosController {
   }
 
   // Actualizar una foto: requiere sesión
+  @ApiBearerAuth()
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -67,6 +51,7 @@ export class FotosController {
   }
 
   // Eliminar una foto: solo administradores
+  @ApiBearerAuth()
   @Roles(Rol.ADMIN)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

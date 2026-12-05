@@ -1,3 +1,4 @@
+
 import {
   MigrationInterface,
   QueryRunner,
@@ -10,28 +11,17 @@ export class AddFotoAutor1796330000000 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     const fotosTable = await queryRunner.getTable('fotos');
+
+    // Si todavía no existe el esquema, no hay nada que modificar.
+    // InitialSchema creará posteriormente autor_id y su relación.
     if (!fotosTable) {
-      throw new Error(
-        'No se puede asociar la autoría: no existe la tabla fotos. Se requiere el esquema base antes de ejecutar esta migración.',
-      );
+      return;
     }
 
     const usuariosTable = await queryRunner.getTable('usuarios');
-    if (!usuariosTable) {
-      throw new Error(
-        'No se puede asociar las fotos existentes: no existe la tabla usuarios.',
-      );
-    }
 
-    const administradores: Array<{ id: number }> = await queryRunner.query(
-      'SELECT "id" FROM "usuarios" WHERE "email" = $1 LIMIT 1',
-      ['admin@album.com'],
-    );
-    const administrador = administradores[0];
-    if (!administrador) {
-      throw new Error(
-        'No se puede asociar las fotos existentes: crea primero el usuario admin@album.com.',
-      );
+    if (!usuariosTable) {
+      throw new Error('No existe la tabla usuarios.');
     }
 
     if (!fotosTable.findColumnByName('autor_id')) {
@@ -45,20 +35,43 @@ export class AddFotoAutor1796330000000 implements MigrationInterface {
       );
     }
 
-    await queryRunner.query(
-      'UPDATE "fotos" SET "autor_id" = $1 WHERE "autor_id" IS NULL',
-      [administrador.id],
-    );
-
     const tablaActualizada = await queryRunner.getTable('fotos');
     const columnaAutor = tablaActualizada?.findColumnByName('autor_id');
+
     if (!tablaActualizada || !columnaAutor) {
       throw new Error('No se pudo crear la columna fotos.autor_id.');
     }
 
-    const clavesAutor = tablaActualizada.foreignKeys.filter((foreignKey) =>
-      foreignKey.columnNames.includes('autor_id'),
+    const pendientes: Array<{ total: string }> =
+      await queryRunner.query(
+        'SELECT COUNT(*) AS total FROM "fotos" WHERE "autor_id" IS NULL',
+      );
+
+    if (Number(pendientes[0].total) > 0) {
+      const administradores: Array<{ id: number }> =
+        await queryRunner.query(
+          'SELECT "id" FROM "usuarios" WHERE "email" = $1 LIMIT 1',
+          ['admin@album.com'],
+        );
+
+      const administrador = administradores[0];
+
+      if (!administrador) {
+        throw new Error(
+          'Crea primero el usuario admin@album.com para asignar las fotos existentes.',
+        );
+      }
+
+      await queryRunner.query(
+        'UPDATE "fotos" SET "autor_id" = $1 WHERE "autor_id" IS NULL',
+        [administrador.id],
+      );
+    }
+
+    const clavesAutor = tablaActualizada.foreignKeys.filter(
+      (foreignKey) => foreignKey.columnNames.includes('autor_id'),
     );
+
     if (
       clavesAutor.some(
         (foreignKey) =>
@@ -68,7 +81,7 @@ export class AddFotoAutor1796330000000 implements MigrationInterface {
       )
     ) {
       throw new Error(
-        'La columna fotos.autor_id ya tiene una clave foránea incompatible.',
+        'Existe una clave foránea autor_id incompatible.',
       );
     }
 
